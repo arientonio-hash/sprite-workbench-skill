@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>精灵表一键工作台 · 2D 通用美术流水线</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">SPRITE WORKBENCH</span>
+      <span class="brand-title">精灵表一键工作台</span>
+      <input id="projNameInput" class="proj-input" type="text" placeholder="项目名称..." title="点击修改项目名称" />
+    </div>
+
+    <div class="top-status">
+      <div id="envDreamina" class="env-pill" onclick="refreshEnv(true)" title="点击刷新即梦 CLI 状态">
+        <span class="dot off"></span><span>即梦检测中...</span>
+      </div>
+      <div id="envFrameRonin" class="env-pill" onclick="openFrameRonin()" title="点击启动或打开纯本地 FrameRonin">
+        <span class="dot off"></span><span>FrameRonin</span>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <input id="docFileInput" type="file" accept=".md,.csv,.txt" class="hidden" />
+      <button class="btn btn-ghost-dark btn-sm" onclick="document.getElementById('docFileInput').click()">📄 载入需求文档</button>
+      <button id="btnReopenDoc" class="btn btn-ghost-dark btn-sm hidden" onclick="openDocPickerModal()">📋 从文档选做 (<span id="docCatCnt">0</span>)</button>
+      <a class="btn btn-ghost-dark btn-sm" href="/api/template-csv">⬇ 需求表模板</a>
+      <button class="btn btn-primary btn-sm" onclick="exportAllZip()">📦 一键打包交付 (.zip)</button>
+    </div>
+  </header>
+
+  <!-- MAIN WORKSPACE -->
+  <div class="workspace">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <div class="sidebar-head-row">
+          <span class="sidebar-title">素材任务清单 (<span id="taskCountLbl">0</span>)</span>
+          <button class="btn btn-primary btn-sm" onclick="openNewTaskModal()">+ 新建任务</button>
+        </div>
+        <div class="filter-tabs">
+          <button class="filter-tab active" data-filter="all" onclick="setFilter('all')">全部</button>
+          <button class="filter-tab" data-filter="todo" onclick="setFilter('todo')">进行中</button>
+          <button class="filter-tab" data-filter="done" onclick="setFilter('done')">已出表</button>
+        </div>
+      </div>
+
+      <div id="taskList" class="task-list"></div>
+
+      <div class="sidebar-foot">
+        <span id="doneStats">已完成 0 / 0</span>
+        <button class="btn btn-sm btn-danger" onclick="clearAllTasks()" title="清空当前工作区所有任务">清空工作区</button>
+      </div>
+    </aside>
+
+    <!-- RIGHT STUDIO -->
+    <main class="main">
+      <!-- 4-STEP STEPPER -->
+      <nav class="stepper">
+        <button class="step-btn active" id="tabStep1" onclick="goStep(1)">
+          <span class="step-num">1</span>
+          <div class="step-meta">
+            <div class="step-label">样图与绿幕准备</div>
+            <div class="step-desc">框选裁切 · 一键垫纯绿底</div>
+          </div>
+        </button>
+        <span class="step-arrow">➜</span>
+        <button class="step-btn" id="tabStep2" onclick="goStep(2)">
+          <span class="step-num">2</span>
+          <div class="step-meta">
+            <div class="step-label">视频制作与确认</div>
+            <div class="step-desc">一键即梦 / 拖入 MP4 · 满意放行</div>
+          </div>
+        </button>
+        <span class="step-arrow">➜</span>
+        <button class="step-btn" id="tabStep3" onclick="goStep(3)">
+          <span class="step-num">3</span>
+          <div class="step-meta">
+            <div class="step-label">抽静帧 / FrameRonin</div>
+            <div class="step-desc">智能抠像对齐 · 可选送 FrameRonin</div>
+          </div>
+        </button>
+        <span class="step-arrow">➜</span>
+        <button class="step-btn" id="tabStep4" onclick="goStep(4)">
+          <span class="step-num">4</span>
+          <div class="step-meta">
+            <div class="step-label">精灵表图标看板 (<span id="galleryCount">0</span>)</div>
+            <div class="step-desc">统一预览动效 · 打包交付</div>
+          </div>
+        </button>
+      </nav>
+
+      <!-- STAGE SCROLL CONTAINER -->
+      <div class="stage-scroll">
+        <!-- EMPTY ONBOARDING -->
+        <section id="emptyState" class="empty-hero hidden">
+          <h2>🎨 欢迎使用通用「精灵表一键工作台」</h2>
+          <p>
+            任何 2D 游戏项目和同学都能直接用：导入你的需求文档（Markdown / CSV / TXT）或手动新建素材，上传样图一键垫纯绿幕，
+            生成并确认动画视频后，直接在本工具内可视化抽静帧或一键送进 <b>FrameRonin</b> 精修，最后自动列出全套精灵表与验收看板。
+          </p>
+          <div class="flow-mini">
+            <span class="flow-chip">① 需求文档 + 样图</span>
+            <span>➜</span>
+            <span class="flow-chip">② 一键出视频 &amp; 确认</span>
+            <span>➜</span>
+            <span class="flow-chip">③ 抽静帧 / FrameRonin</span>
+            <span>➜</span>
+            <span class="flow-chip">④ 精灵表看板 &amp; 打包</span>
+          </div>
+          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-primary btn-lg" onclick="document.getElementById('docFileInput').click()">📄 载入需求文档并勾选要做的项</button>
+            <button id="btnEmptyReopenDoc" class="btn btn-purple btn-lg hidden" onclick="openDocPickerModal()">📋 从已载入文档继续勾选</button>
+            <button class="btn btn-teal btn-lg" onclick="openNewTaskModal()">+ 手动新建单个素材</button>
+            <a class="btn btn-lg" href="/api/template-csv">⬇ 下载空白 CSV 模板</a>
+          </div>
+        </section>
+
+        <!-- STEP 1: SAMPLE & GREEN SCREEN -->
+        <section id="panelStep1" class="hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">当前素材规格设置</div>
+                <div class="card-sub">修改规格后会自动更新视频提示词与标准导出文件名</div>
+              </div>
+              <div style="display:flex; gap:6px;">
+                <button class="btn btn-sm" onclick="saveTaskMeta(true)">💾 保存并刷新提示词</button>
+              </div>
+            </div>
+            <div class="grid-meta">
+              <label class="field">素材名称<input id="fName" type="text" /></label>
+              <label class="field">标准英文代号<input id="fCode" type="text" /></label>
+              <label class="field">动作描述<input id="fAction" type="text" /></label>
+              <label class="field">目标帧数
+                <select id="fFrames">
+                  <option value="2">2 帧 (2×1)</option>
+                  <option value="3">3 帧 (3×1)</option>
+                  <option value="4" selected>4 帧 (4×1)</option>
+                  <option value="6">6 帧 (6×1)</option>
+                  <option value="8">8 帧 (8×1)</option>
+                </select>
+              </label>
+              <label class="field">单格像素
+                <select id="fCellSize">
+                  <option value="96">96×96</option>
+                  <option value="128">128×128</option>
+                  <option value="160" selected>160×160</option>
+                  <option value="192">192×192</option>
+                  <option value="256">256×256</option>
+                  <option value="512">512×512</option>
+                </select>
+              </label>
+              <label class="field">建议帧率 (FPS)<input id="fFps" type="number" min="1" max="30" value="10" /></label>
+            </div>
+          </div>
+
+          <div class="grid-12">
+            <!-- Left: Upload + Multi-Sample Tray + Interactive Cropper -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">① 上传多张样图并框选目标角色 (<span id="sampleCountLbl">0</span> 张)</div>
+                  <div class="card-sub">支持一次多选或分批拖入多张参考图（三视图/多姿势/首尾帧）；点下方缩略图切换裁切</div>
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <input id="sampleFileInput" type="file" accept="image/*" multiple class="hidden" />
+                  <button class="btn btn-primary btn-sm" onclick="document.getElementById('sampleFileInput').click()">+ 上传样图（可多选）</button>
+                  <button class="btn btn-sm" onclick="resetCropBox()">↺ 重置全图</button>
+                </div>
+              </div>
+
+              <div id="sampleTray" class="sample-tray hidden"></div>
+
+              <div id="sampleDropzone" class="dropzone" onclick="document.getElementById('sampleFileInput').click()">
+                <div class="dropzone-icon">🖼</div>
+                <div class="dropzone-main">点击或拖拽多张角色样图到这里（支持一次选多张 PNG / JPG / WebP）</div>
+                <div class="dropzone-sub">可传三视图、首尾帧两张图、透明 PNG 或多动作合集设定图，随时继续加图</div>
+              </div>
+
+              <div id="cropWrap" class="crop-wrap hidden">
+                <canvas id="cropCanvas"></canvas>
+              </div>
+              <div id="cropHint" class="card-sub hidden" style="margin-top:6px; display:flex; justify-content:space-between;">
+                <span id="cropCoordsTxt">当前范围：整张样图（可在图上拖动鼠标框选局部）</span>
+                <span style="color:var(--accent); font-weight:600;">提示：也可直接把更多图片拖到画布上继续添加</span>
+              </div>
+            </div>
+
+            <!-- Right: Green Screen Generation -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">② 一键去底垫纯绿幕（1024×1024）</div>
+                  <div class="card-sub">纯绿底 (#00FF00) 能让后续视频抠像干净无杂边；多张样图可一键全部垫绿幕</div>
+                </div>
+                <button id="btnDownloadGreen" class="btn btn-sm hidden" onclick="downloadGreenPng()">⬇ 下载当前绿幕</button>
+              </div>
+
+              <div class="green-preview-box">
+                <span id="greenPlaceholder" style="color:var(--muted); font-size:12.5px;">上传样图后点击下方按钮生成纯绿幕底图</span>
+                <img id="greenPreviewImg" class="hidden" alt="绿幕底图预览" />
+              </div>
+
+              <div style="margin-top:10px;">
+                <label class="field">抠图方式
+                  <select id="greenMode">
+                    <option value="auto_cutout">智能去底垫纯绿幕（推荐：适合米纸/纯色背景设定图）</option>
+                    <option value="alpha_direct">透明 PNG 直接垫纯绿幕（样图已抠好透明底）</option>
+                    <option value="keep_bg">保留原图居中放上绿幕（背景复杂时选用）</option>
+                  </select>
+                </label>
+
+                <div class="ctrl-row">
+                  <span>去底灵敏度</span>
+                  <input id="slBgTol" type="range" min="6" max="36" value="14" oninput="document.getElementById('valBgTol').textContent=this.value" />
+                  <span id="valBgTol" class="ctrl-val">14</span>
+                </div>
+                <div class="ctrl-row">
+                  <span>角色占画面高度</span>
+                  <input id="slHeightRatio" type="range" min="35" max="80" value="58" oninput="document.getElementById('valHeightRatio').textContent=this.value+'%'" />
+                  <span id="valHeightRatio" class="ctrl-val">58%</span>
+                </div>
+                <div class="ctrl-row">
+                  <span>脚底落点位置</span>
+                  <input id="slFootY" type="range" min="65" max="92" value="80" oninput="document.getElementById('valFootY').textContent=this.value+'%'" />
+                  <span id="valFootY" class="ctrl-val">80%</span>
+                </div>
+
+                <div style="display:flex; gap:7px; margin-top:10px; flex-wrap:wrap;">
+                  <button class="btn btn-primary" style="flex:1;" onclick="runPrepareGreen(false)">✨ 当前图垫绿幕</button>
+                  <button id="btnPrepAllGreen" class="btn btn-purple hidden" onclick="runPrepareGreen(true)">⚡ 全部样图一键垫绿幕</button>
+                  <button id="btnToStep2" class="btn btn-teal" onclick="goStep(2)">下一步：制作视频 ➜</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 2: VIDEO GENERATION & CONFIRMATION -->
+        <section id="panelStep2" class="hidden">
+          <div class="grid-2">
+            <!-- Left: Trigger Video or Upload MP4 -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">① 生成动画视频（自动即梦 / 手动拖入双通道）</div>
+                  <div class="card-sub">装了即梦 CLI 可一键生成；其他同学下载绿幕+复制提示词后拖回 MP4 即可</div>
+                </div>
+              </div>
+
+              <div style="margin-bottom:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                  <span style="font-size:11.5px; font-weight:700; color:var(--muted);">本次参考图（已勾选 <span id="refUsedCount">0</span> 张，可自由标注每张图的用途，不限于首尾帧）</span>
+                  <button class="btn btn-sm" onclick="goStep(1)">+ 回到第 1 步加图</button>
+                </div>
+                <div id="step2RefStrip" class="ref-strip"></div>
+              </div>
+
+              <div class="prompt-presets">
+                <button type="button" class="preset-pill primary" onclick="generateFlexiblePrompt('smart')">✨ 按每张图用途自动生成提示词</button>
+                <button type="button" class="preset-pill" onclick="generateFlexiblePrompt('appearance')">多角度外观参考</button>
+                <button type="button" class="preset-pill" onclick="generateFlexiblePrompt('style_mix')">角色 + 画风参考</button>
+                <button type="button" class="preset-pill" onclick="generateFlexiblePrompt('pose_loop')">关键姿势动作参考</button>
+                <button type="button" class="preset-pill" onclick="generateFlexiblePrompt('flf')">首帧 → 尾帧过渡</button>
+              </div>
+
+              <label class="field" style="margin-bottom:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <span>视频提示词（可自由改写，写 <code>图1</code> / <code>图2</code> 提交即梦时会自动绑定对应图片）</span>
+                  <div style="display:flex; gap:5px;">
+                    <button class="btn btn-sm" type="button" onclick="savePromptOnly()">💾 保存提示词</button>
+                    <button class="btn btn-sm" type="button" onclick="copyPrompt()">📋 复制提示词</button>
+                  </div>
+                </div>
+                <textarea id="videoPrompt" rows="4"></textarea>
+              </label>
+
+              <div id="vipHintBar" class="job-banner hidden" style="margin:6px 0 8px; padding:7px 10px; font-size:12px;">
+                <span id="vipHintText"></span>
+                <button class="btn btn-sm btn-primary" type="button" onclick="keepOnlyFirstRef()">只保留图1并用免费模型</button>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1.55fr 1.0fr 0.65fr 0.65fr 0.72fr; gap:7px; margin-bottom:10px;">
+                <label class="field">即梦视频模型
+                  <select id="videoModel" onchange="updateStep2VipHint()">
+                    <option value="seedance_pro_fast">Seedance 1.0 Fast (非会员可用 · 720p单图)</option>
+                    <option value="seedance_2.0_mini">Seedance 2.0 mini [需VIP · 多图/首尾帧]</option>
+                    <option value="seedance_2.5_flash">Seedance 2.5 Flash [需VIP · 多图/首尾帧]</option>
+                    <option value="seedance_2.5">Seedance 2.5 [需VIP · 多图高精度]</option>
+                    <option value="wan_3.0">Wan 3.0 [需VIP · 多图/首尾帧]</option>
+                  </select>
+                </label>
+                <label class="field">参考方式
+                  <select id="videoMode">
+                    <option value="auto" selected>智能匹配（多图默认自由参考）</option>
+                    <option value="m2v">多图自由参考 (m2v)</option>
+                    <option value="first_last_frame">严格首帧/首尾帧 (1–2张)</option>
+                  </select>
+                </label>
+                <label class="field">时长
+                  <select id="videoDuration">
+                    <option value="5" selected>5 秒</option>
+                    <option value="10">10 秒</option>
+                  </select>
+                </label>
+                <label class="field">比例
+                  <select id="videoRatio">
+                    <option value="1:1" selected>1:1</option>
+                    <option value="16:9">16:9</option>
+                  </select>
+                </label>
+                <label class="field">清晰度
+                  <select id="videoResolution">
+                    <option value="720P" selected>720P</option>
+                    <option value="1080P">1080P</option>
+                  </select>
+                </label>
+              </div>
+
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button id="btnGenVideo" class="btn btn-primary btn-lg" style="flex:1;" onclick="triggerDreaminaVideo()">🚀 一键调用即梦生成视频</button>
+                <button class="btn" onclick="downloadGreenPng()">⬇ 导出绿幕底图</button>
+                <a id="linkCanvas" class="btn hidden" target="_blank">🔗 打开即梦画布</a>
+              </div>
+
+              <div id="videoJobBanner" class="job-banner hidden">
+                <span id="videoJobMsg">正在提交...</span>
+                <span id="videoJobTimer" style="font-family:Consolas,monospace; font-weight:700;"></span>
+              </div>
+
+              <hr style="border:none; border-top:1px dashed var(--border); margin:14px 0;" />
+
+              <div class="card-sub" style="margin-bottom:6px; font-weight:700; color:var(--ink);">
+                外部通道：用即梦网页版 / Google Flow / 可灵做好了视频？直接拖进来：
+              </div>
+              <input id="videoFileInput" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.mov,.webm" class="hidden" />
+              <div id="videoDropzone" class="dropzone" onclick="document.getElementById('videoFileInput').click()">
+                <div class="dropzone-icon">🎬</div>
+                <div class="dropzone-main">点击或拖拽 MP4 / MOV 视频文件到这里</div>
+                <div class="dropzone-sub">上传后自动拆解预览胶片条并推荐循环帧</div>
+              </div>
+            </div>
+
+            <!-- Right: Video Preview & Confirmation Gate -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">② 播放验收 &amp; 确认放行</div>
+                  <div id="videoMetaTxt" class="card-sub">尚未生成或上传视频</div>
+                </div>
+                <div class="pill-group">
+                  <button class="active" id="spd10" onclick="setVideoSpeed(1.0)">1× 正常</button>
+                  <button id="spd05" onclick="setVideoSpeed(0.5)">0.5× 慢放查动作</button>
+                </div>
+              </div>
+
+              <div class="video-stage">
+                <span id="videoPlaceholder" style="color:#9B9387; font-size:13px;">视频生成或上传后将在此循环播放供你检查</span>
+                <video id="videoPlayer" class="hidden" controls loop playsinline></video>
+              </div>
+
+              <div style="margin-top:12px; padding:10px 12px; background:var(--surface-alt); border:1px solid var(--border); border-radius:6px;">
+                <div style="font-size:12px; color:var(--muted); margin-bottom:8px;">
+                  <b>人工确认检查点：</b>动作循环是否自然？角色服装/脸部有无崩坏？绿幕背景是否干净不闪？
+                </div>
+                <div style="display:flex; gap:8px;">
+                  <button id="btnConfirmVideo" class="btn btn-teal btn-lg" style="flex:1;" onclick="confirmVideoAndGo()" disabled>
+                    ✓ 确认视频满意，进入抽静帧 ➜
+                  </button>
+                  <button class="btn" onclick="openTaskFolder()">📂 打开视频目录</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- STEP 3: FRAME EXTRACTION & FRAMERONIN -->
+        <section id="panelStep3" class="hidden">
+          <!-- FrameRonin + Quick Actions Ribbon -->
+          <div class="card" style="padding:10px 14px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-primary btn-sm" onclick="applyRecommendedFrames()">✨ 一键智能选循环帧</button>
+              <button class="btn btn-sm" onclick="clearSelectedFrames()">🧹 清空已选帧</button>
+              <span id="selectedCountLbl" style="font-size:12px; color:var(--muted); font-weight:600;">已选 0 帧</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+              <button class="btn btn-purple btn-sm" onclick="openFrameRoninWithGuide()">🗡 送进本地 FrameRonin 精细精修</button>
+              <button class="btn btn-sm" onclick="openImportSheetModal()">⬆ 回传 FrameRonin 导出的精灵表</button>
+            </div>
+          </div>
+
+          <div class="grid-12">
+            <!-- Left: Live Animated Canvas Stage -->
+            <div class="card">
+              <div class="card-head">
+                <div class="card-title">实时抠像与循环试播预览</div>
+                <div class="pill-group" id="previewBgGroup">
+                  <button class="active" data-bg="dark" onclick="setPreviewBg('dark')">暗宣纸</button>
+                  <button data-bg="light" onclick="setPreviewBg('light')">亮宣纸</button>
+                  <button data-bg="check" onclick="setPreviewBg('check')">透明格</button>
+                  <button data-bg="sil" onclick="setPreviewBg('sil')">64px剪影</button>
+                </div>
+              </div>
+
+              <div id="spriteStage" class="sprite-preview-stage bg-dark">
+                <canvas id="spritePreviewCanvas" width="320" height="260"></canvas>
+                <span id="spriteEmptyHint" style="color:#9B9387; font-size:12.5px; position:absolute;">请在下方胶片条点击选择帧，或点「一键智能选循环帧」</span>
+              </div>
+
+              <div style="display:flex; align-items:center; justify-content:space-between; margin-top:8px; gap:8px; flex-wrap:wrap;">
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <button id="btnPlayToggle" class="btn btn-sm" onclick="togglePreviewPlay()">⏸ 暂停</button>
+                  <button class="btn btn-sm" onclick="stepPreviewFrame(-1)">◀ 上一帧</button>
+                  <button class="btn btn-sm" onclick="stepPreviewFrame(1)">下一帧 ▶</button>
+                  <label style="font-size:12px; display:flex; align-items:center; gap:4px; margin-left:6px; cursor:pointer;">
+                    <input type="checkbox" id="chkFootLine" checked /> 显示红色脚底线
+                  </label>
+                  <label style="font-size:12px; display:flex; align-items:center; gap:4px; cursor:pointer;">
+                    <input type="checkbox" id="chkReal64" /> 64px 实寸对照
+                  </label>
+                </div>
+                <span id="previewSpecBadge" style="font-family:Consolas,monospace; font-size:11.5px; color:var(--teal); font-weight:700;"></span>
+              </div>
+
+              <div class="selected-strip" id="selectedStrip"></div>
+            </div>
+
+            <!-- Right: Keying & Alignment Controls -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">抠像、对齐与规格参数</div>
+                  <div class="card-sub">实时微调，满意后一键生成标准精灵表 + 单帧 + 验收图</div>
+                </div>
+                <button class="btn btn-sm" onclick="refreshSpritePreview()">🔄 刷新预览</button>
+              </div>
+
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:6px;">
+                <label class="field">单格导出尺寸
+                  <select id="exCellSize" onchange="refreshSpritePreview()">
+                    <option value="96">96×96 px</option>
+                    <option value="128">128×128 px</option>
+                    <option value="160" selected>160×160 px</option>
+                    <option value="192">192×192 px</option>
+                    <option value="256">256×256 px</option>
+                    <option value="512">512×512 px (高清)</option>
+                  </select>
+                </label>
+                <label class="field">播放帧率 (FPS)
+                  <input id="exFps" type="number" min="1" max="30" value="10" oninput="syncFpsPreview()" />
+                </label>
+              </div>
+
+              <div class="ctrl-row">
+                <span>绿幕抠像容差</span>
+                <input id="exTol" type="range" min="24" max="95" value="56" oninput="document.getElementById('valExTol').textContent=this.value" onchange="refreshSpritePreview()" />
+                <span id="valExTol" class="ctrl-val">56</span>
+              </div>
+              <div class="ctrl-row">
+                <span>脚底基准线位置</span>
+                <input id="exFoot" type="range" min="72" max="96" value="92" oninput="document.getElementById('valExFoot').textContent=this.value+'%'" onchange="refreshSpritePreview()" />
+                <span id="valExFoot" class="ctrl-val">92%</span>
+              </div>
+              <div class="ctrl-row">
+                <span>主体占单格比例</span>
+                <input id="exUsable" type="range" min="60" max="94" value="84" oninput="document.getElementById('valExUsable').textContent=this.value+'%'" onchange="refreshSpritePreview()" />
+                <span id="valExUsable" class="ctrl-val">84%</span>
+              </div>
+
+              <div class="check-row">
+                <label><input type="checkbox" id="exRemoveWm" checked onchange="refreshSpritePreview()" /> 自动去除右下角 AI 水印</label>
+                <label><input type="checkbox" id="exDespill" checked onchange="refreshSpritePreview()" /> 零紫边防绿溢色</label>
+                <label><input type="checkbox" id="exFlipH" onchange="refreshSpritePreview()" /> 水平镜像翻转（统一朝右）</label>
+              </div>
+
+              <div style="margin-top:12px; display:flex; flex-direction:column; gap:8px;">
+                <button id="btnBuildSheet" class="btn btn-primary btn-lg" onclick="buildOfficialSheet()">
+                  ✓ 一键生成正式精灵表并加入看板
+                </button>
+                <div style="font-size:11.5px; color:var(--muted); line-height:1.45;">
+                  自动同步输出：① 横排透明精灵表 PNG ② 等大脚底对齐单帧 ③ 循环 GIF ④ 暗/亮底+64px剪影四合一验收图 ⑤ 规格交接说明 <code>spec.txt</code>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Filmstrip Frame Picker -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">视频帧胶片条（点击勾选 / 取消帧，按点击先后顺序排入精灵表）</div>
+                <div id="filmstripHint" class="card-sub">加载视频后显示全部可用帧</div>
+              </div>
+            </div>
+            <div id="filmstrip" class="filmstrip"></div>
+          </div>
+        </section>
+
+        <!-- STEP 4: SPRITE SHEET ICON GALLERY -->
+        <section id="panelStep4" class="hidden">
+          <div class="card" style="padding:11px 15px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+            <div>
+              <div class="card-title">项目精灵表图标总览看板</div>
+              <div class="card-sub">集中列出当前项目全部已出图的精灵表，方便统一检查画风、体型、帧率与一键打包交付</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <div class="pill-group" id="galBgGroup">
+                <button class="active" data-bg="dark" onclick="setGalleryBg('dark')">暗宣纸底</button>
+                <button data-bg="light" onclick="setGalleryBg('light')">亮宣纸底</button>
+                <button data-bg="check" onclick="setGalleryBg('check')">透明格</button>
+              </div>
+              <button id="btnGalPlay" class="btn btn-sm" onclick="toggleGalleryPlay()">⏸ 暂停全部动画</button>
+              <button class="btn btn-sm" onclick="openExportsFolder()">📂 打开导出目录</button>
+              <button class="btn btn-primary btn-sm" onclick="exportAllZip()">📦 一键打包全部交付 (.zip)</button>
+            </div>
+          </div>
+
+          <div id="galleryGrid" class="gallery-grid"></div>
+          <div id="galleryEmpty" class="empty-hero hidden" style="margin-top:16px;">
+            <h2>还没有已完成的精灵表</h2>
+            <p>先在左侧选中一个任务，走完「① 样图绿幕 → ② 视频确认 → ③ 抽静帧生成」后，精灵表图标就会自动汇总展示在这里！</p>
+            <button class="btn btn-primary" onclick="goStep(1)">回到第 1 步开始制作</button>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL: NEW TASK -->
+  <div id="modalNewTask" class="modal-backdrop">
+    <div class="modal">
+      <h3>+ 新建单个精灵表素材任务</h3>
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+        <label class="field">素材名称 *<input id="ntName" type="text" placeholder="如：犬妖奔跑 / 主角挥刀" /></label>
+        <label class="field">标准英文代号（可留空自动生成）<input id="ntCode" type="text" placeholder="如：en_01_dog_run_r" /></label>
+        <label class="field">分类<input id="ntCat" type="text" value="角色/怪物" /></label>
+        <label class="field">动作描述<input id="ntAction" type="text" value="原地循环奔跑" /></label>
+        <label class="field">目标帧数
+          <select id="ntFrames">
+            <option value="2">2 帧</option>
+            <option value="3">3 帧</option>
+            <option value="4" selected>4 帧</option>
+            <option value="6">6 帧</option>
+            <option value="8">8 帧</option>
+          </select>
+        </label>
+        <label class="field">单格像素
+          <select id="ntCell">
+            <option value="96">96×96</option>
+            <option value="128">128×128</option>
+            <option value="160" selected>160×160</option>
+            <option value="192">192×192</option>
+            <option value="256">256×256</option>
+          </select>
+        </label>
+        <label class="field">建议帧率 (FPS)<input id="ntFps" type="number" value="10" min="1" max="30" /></label>
+        <label class="field">朝向<input id="ntDir" type="text" value="朝右" /></label>
+      </div>
+      <label class="field" style="margin-top:10px;">额外画面要求 / 备注（可选）
+        <textarea id="ntNotes" rows="2" placeholder="如：保持手绘墨线不乱飘、剪影清晰"></textarea>
+      </label>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('modalNewTask')">取消</button>
+        <button class="btn btn-primary" onclick="submitNewTask()">创建并进入第 1 步</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DREAMINA CREDIT CONFIRMATION -->
+  <div id="modalCredit" class="modal-backdrop">
+    <div class="modal">
+      <h3>⚠ 即梦积分消费确认</h3>
+      <p id="creditModalText" style="font-size:13.5px; line-height:1.6; color:var(--ink); margin-bottom:10px;"></p>
+      <p style="font-size:12px; color:var(--muted);">只有点击下方「确认扣除并开始生成」后，才会真正扣除积分并运行本次视频任务。</p>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('modalCredit')">先取消</button>
+        <button class="btn btn-primary" onclick="confirmCreditAndRun()">确认扣除并开始生成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: IMPORT EXTERNAL SPRITE SHEET (FROM FRAMERONIN) -->
+  <div id="modalImportSheet" class="modal-backdrop">
+    <div class="modal">
+      <h3>⬆ 回传 FrameRonin / PS 导出的精灵表 PNG</h3>
+      <p style="font-size:12.5px; color:var(--muted); margin-bottom:12px;">
+        如果你在 FrameRonin 里精修好了横排透明底精灵表 PNG，拖到这里上传，工作台会自动帮你切出对齐单帧、生成 GIF 预览与暗亮底验收图，并录入总览看板。
+      </p>
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:12px;">
+        <label class="field">横排列数（留空自动算）<input id="impCols" type="number" min="1" max="24" placeholder="自动识别" /></label>
+        <label class="field">建议帧率 (FPS)<input id="impFps" type="number" min="1" max="30" value="10" /></label>
+        <label class="field">脚底线 (%)<input id="impFoot" type="number" min="55" max="98" value="92" /></label>
+      </div>
+      <input id="extSheetFileInput" type="file" accept="image/png" class="hidden" />
+      <div class="dropzone" onclick="document.getElementById('extSheetFileInput').click()">
+        <div class="dropzone-icon">🧩</div>
+        <div class="dropzone-main">点击选择 FrameRonin 导出的横排透明 PNG</div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('modalImportSheet')">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REQUIREMENT DOC SELECTIVE PICKER -->
+  <div id="modalDocPicker" class="modal-backdrop" onclick="if(event.target===this) closeModal('modalDocPicker')">
+    <div class="modal xwide">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <h3 style="margin-bottom:0;">📋 从需求文档勾选本次要跑的素材（不强制批量）</h3>
+        <button class="btn btn-sm" onclick="document.getElementById('docFileInput').click()">🔄 更换需求文档</button>
+      </div>
+      <div id="pickerDocInfo" style="font-size:12px; color:var(--muted); margin-bottom:8px;"></div>
+
+      <div class="picker-toolbar">
+        <input id="pickerSearch" class="picker-search" type="text" placeholder="搜索素材名称、英文代号、动作或备注..." oninput="renderDocPickerTable()" />
+        <label style="font-size:12px; display:flex; align-items:center; gap:4px; cursor:pointer;">
+          <input type="checkbox" id="pickerHideExists" onchange="renderDocPickerTable()" /> 只看未加入工作区
+        </label>
+        <button class="btn btn-sm" onclick="pickerSelectVisible(true)">全选当前</button>
+        <button class="btn btn-sm" onclick="pickerSelectVisible(false)">全不选</button>
+      </div>
+
+      <div class="picker-table-wrap">
+        <table class="picker-table">
+          <thead>
+            <tr>
+              <th style="width:36px; text-align:center;">选</th>
+              <th style="width:18%;">素材名称</th>
+              <th style="width:18%;">英文代号</th>
+              <th style="width:20%;">动作描述</th>
+              <th style="width:14%; text-align:center;">规格</th>
+              <th>备注 / 要求</th>
+            </tr>
+          </thead>
+          <tbody id="pickerTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="modal-foot" style="justify-content:space-between;">
+        <span id="pickerSelSummary" style="font-size:12.5px; color:var(--ink); font-weight:700;">已勾选 0 项（点任意行勾选，只导入你想先做的）</span>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" onclick="closeModal('modalDocPicker')">暂不导入</button>
+          <button id="btnConfirmPicker" class="btn btn-primary" onclick="confirmAddSelectedFromDoc()" disabled>✓ 确认加入工作区 (0)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: QA BOARD / FRAMERONIN GUIDE -->
+  <div id="modalViewer" class="modal-backdrop" onclick="if(event.target===this) closeModal('modalViewer')">
+    <div class="modal wide">
+      <h3 id="viewerTitle">预览</h3>
+      <div id="viewerBody" style="text-align:center;"></div>
+      <div class="modal-foot">
+        <button class="btn" onclick="closeModal('modalViewer')">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
