@@ -626,7 +626,18 @@ def main():
     print("=" * 60, flush=True)
 
     if open_browser:
-        threading.Timer(0.8, lambda: webbrowser.open(local_url)).start()
+        def _open_url():
+            try:
+                if os.name == "nt":
+                    os.startfile(local_url)
+                else:
+                    webbrowser.open(local_url)
+            except Exception:
+                try:
+                    webbrowser.open(local_url)
+                except Exception:
+                    pass
+        threading.Timer(0.6, _open_url).start()
 
     try:
         server.serve_forever()
